@@ -1,0 +1,35 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      V: 4.6-stable
+      GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/debug.keystore
+      GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+      GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - name: Get Godot, templates, Quest plugin
+        run: |
+          U=https://github.com/godotengine/godot/releases/download/$V
+          wget -q $U/Godot_v${V}_linux.x86_64.zip $U/Godot_v${V}_export_templates.tpz
+          unzip -q Godot_v${V}_linux.x86_64.zip -d /tmp/g && mv /tmp/g/* /tmp/godot
+          T=~/.local/share/godot/export_templates/${V/-/.}
+          mkdir -p $T && unzip -q Godot_v${V}_export_templates.tpz -d /tmp/t && mv /tmp/t/templates/* $T
+          wget -q https://github.com/GodotVR/godot_openxr_vendors/releases/download/5.1.0-stable/godotopenxrvendorsaddon.zip
+          unzip -q godotopenxrvendorsaddon.zip -d /tmp/v
+          mkdir -p addons && cp -r "$(find /tmp/v -type d -name godotopenxrvendors | head -1)" addons/
+          rm *.zip *.tpz
+      - name: Configure and export
+        run: |
+          keytool -genkeypair -keystore $GODOT_ANDROID_KEYSTORE_DEBUG_PATH -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 10000 -dname CN=Debug
+          mkdir -p ~/.config/godot build
+          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path="%s"\nexport/android/java_sdk_path="%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.6.tres
+          /tmp/godot --headless --import
+          /tmp/godot --headless --install-android-build-template --export-debug Quest build/LucidDream.apk
+          test -f build/LucidDream.apk
+      - uses: actions/upload-artifact@v4
+        with: {name: LucidDream-apk, path: build/LucidDream.apk}
