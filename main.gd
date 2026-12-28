@@ -59,6 +59,7 @@ func _ready():
 		scene_manager.auto_create = false
 		origin.add_child(scene_manager)
 		scene_manager.openxr_fb_scene_data_missing.connect(scene_manager.request_scene_capture)
+		OS.request_permissions()
 		xr.session_begun.connect(load_room)
 		load_room.call_deferred()
 	dream.load_random()
@@ -86,7 +87,10 @@ func _right(button: String):
 	elif button == "grip_click": shoot(1)
 	elif button == "by_button": go_home()
 	elif button == "ax_button" and scene_manager:
-		scene_manager.request_scene_capture()
+		OS.request_permissions()
+		if scene_manager.are_scene_anchors_created():
+			scene_manager.remove_scene_anchors()
+		scene_manager.create_scene_anchors()
 
 func shoot(i: int):
 	if in_dream: return
@@ -96,6 +100,7 @@ func shoot(i: int):
 	if hit.is_empty() or abs(hit.normal.y) > 0.3:
 		label.text = "Aim at a scanned wall (A = scan)"
 		return
+	label.text = ""
 	if walls[i] == null:
 		walls[i] = Portal.new()
 		add_child(walls[i])
@@ -126,15 +131,16 @@ func _left_up(button: String):
 	to.y = 0
 	dream_portal.global_transform = Transform3D(Basis.looking_at(-to.normalized()), c)
 	dream_portal.exit = Transform3D(Basis(Vector3.UP, randf() * TAU), Vector3(0, 300, 0))
+	label.text = ""
 	stroke.clear()
 
 func go_home():
 	if in_dream:
-		origin.global_transform = home
 		if dream_portal: dream_portal.queue_free()
 		dream_portal = null
 		dream.load_random()
 	origin.global_transform = Transform3D()
+	label.text = ""
 	view(false, false)
 
 # true when the head moves into the front of a portal
@@ -154,7 +160,6 @@ func teleport(from: Transform3D, to: Transform3D, push: Vector3):
 func _process(delta):
 	if xr == null or not xr.is_initialized(): return
 	cooldown -= delta
-	if Input.is_action_pressed("ui_cancel"): go_home()
 	if left.is_button_pressed("trigger_click"): stroke.append(left.global_position)
 	if in_dream:
 		label.text = dream.place
@@ -175,6 +180,5 @@ func _process(delta):
 	if dream_portal:
 		dream_portal.update_view(origin.global_transform)
 		if cooldown <= 0 and crossed(dream_portal, 0.05):
-			home = origin.global_transform
 			teleport(dream_portal.global_transform, dream_portal.exit, Vector3.ZERO)
 			view(true, true)
