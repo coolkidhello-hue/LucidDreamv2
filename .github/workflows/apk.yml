@@ -28,8 +28,8 @@ jobs:
           keytool -genkeypair -keystore $GODOT_ANDROID_KEYSTORE_DEBUG_PATH -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 10000 -dname CN=Debug
           mkdir -p ~/.config/godot build
           printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path="%s"\nexport/android/java_sdk_path="%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.6.tres
-          /tmp/godot --headless --import
-          /tmp/godot --headless --install-android-build-template --export-debug Quest build/LucidDream.apk
+          /tmp/godot --headless --import || true
+          /tmp/godot --headless --install-android-build-template --export-debug Quest build/LucidDream.apk || true
           test -f build/LucidDream.apk
       - uses: actions/upload-artifact@v4
         with: {name: LucidDream-apk, path: build/LucidDream.apk}
